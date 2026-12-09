@@ -1,0 +1,6 @@
+# Carried from emu198x/emu198x's .gitattributes with these paths.
+/test-data/atari-2600/board-split-v2/*.state binary
+/test-data/atari-2600/board-split-v2/*.frames binary
+/test-data/atari-2600/board-split-v2/*.audio binary
+/test-data/atari/synthetic-cart/*.a26 binary
+/test-data/synthetic-cartridges/atari-2600-logo.bin binary
