@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 
-use common_atari_2600::{Atari2600Region, Atari2600State};
+use emu198x_common_atari_2600::{Atari2600Region, Atari2600State};
 
 /// Build one AR load slot (`8448` bytes). The program is placed so that, under
 /// the power-on bank configuration (config 0: low slot = RAM bank 2, high slot =

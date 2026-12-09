@@ -7,7 +7,7 @@ mod queries;
 mod runtime;
 mod snapshot;
 
-pub use machine_atari_2600::Atari2600Region;
+pub use emu198x_machine_atari_2600::Atari2600Region;
 pub use profiles::{Model, profile_for, profiles};
 pub use queries::Atari2600SessionQueryProvider;
 pub use runtime::Atari2600Runtime;

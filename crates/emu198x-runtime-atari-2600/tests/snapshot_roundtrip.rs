@@ -6,10 +6,10 @@
 //! the shared `MachineCore` surface, so it needs no firmware and runs on every
 //! push.
 
+use emu198x_runtime_atari_2600::{Atari2600Runtime, Model};
 use emu198x_shell::{
     HostIo, MachineCore, MachineTime, NullAudioSink, NullFrameSink, NullTraceSink,
 };
-use runtime_atari_2600::{Atari2600Runtime, Model};
 
 const MODEL: Model = Model::Vcs2600Ntsc;
 const WARMUP: u64 = 50_000;

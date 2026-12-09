@@ -2,7 +2,7 @@
 
 use std::{collections::HashSet, env, fs, path::PathBuf};
 
-use common_atari_2600::{Atari2600Region, Atari2600State, BankingScheme, Cartridge};
+use emu198x_common_atari_2600::{Atari2600Region, Atari2600State, BankingScheme, Cartridge};
 
 fn boot(rom: Vec<u8>) -> (Vec<u64>, Vec<u32>) {
     let mut machine = Atari2600State::new(rom, Atari2600Region::Ntsc).expect("init NTSC 2600");

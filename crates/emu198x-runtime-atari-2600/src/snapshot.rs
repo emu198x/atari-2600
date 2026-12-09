@@ -28,7 +28,7 @@ struct Atari2600RuntimeSnapshotV2 {
     version: u16,
     time: u64,
     model_id: String,
-    machine: Option<common_atari_2600::Atari2600State>,
+    machine: Option<emu198x_common_atari_2600::Atari2600State>,
 }
 
 pub(crate) fn encode(runtime: &Atari2600Runtime) -> Result<Vec<u8>, MachineError> {

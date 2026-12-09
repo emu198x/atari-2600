@@ -15,7 +15,7 @@
 
 use std::path::PathBuf;
 
-use common_atari_2600::{Atari2600Region, Atari2600State};
+use emu198x_common_atari_2600::{Atari2600Region, Atari2600State};
 
 /// NTSC palette entry `$0E`, selected by writing `$1C` to `COLUBK`.
 const EXPECTED: u32 = 0xFFD4_D478;

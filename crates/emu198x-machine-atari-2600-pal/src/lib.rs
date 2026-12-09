@@ -1,6 +1,6 @@
 //! Fixed Atari 2600 PAL board over the original common engine.
-use common_atari_2600::{Atari2600Board, Atari2600Core};
-pub use common_atari_2600::{
+use emu198x_common_atari_2600::{Atari2600Board, Atari2600Core};
+pub use emu198x_common_atari_2600::{
     Atari2600Region, BankingScheme, Cartridge, M6502, Riot6532, Tia, TiaRegion,
 };
 /// This board's fixed wiring.
@@ -15,7 +15,7 @@ pub type Atari2600 = Atari2600Core<Board>;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use common_atari_2600::Atari2600State;
+    use emu198x_common_atari_2600::Atari2600State;
     fn cartridge() -> Vec<u8> {
         include_bytes!("../../../test-data/synthetic-cartridges/atari-2600-logo.bin").to_vec()
     }

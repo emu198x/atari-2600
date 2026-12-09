@@ -1,8 +1,8 @@
 //! Family selection among fixed regional boards.
 use crate::Model;
-use common_atari_2600::*;
-use machine_atari_2600::Atari2600 as Ntsc;
-use machine_atari_2600_pal::Atari2600 as Pal;
+use emu198x_common_atari_2600::*;
+use emu198x_machine_atari_2600::Atari2600 as Ntsc;
+use emu198x_machine_atari_2600_pal::Atari2600 as Pal;
 /// Concrete physical owner held by the family runtime.
 pub enum Atari2600Machine {
     Ntsc(Ntsc),
@@ -32,10 +32,10 @@ impl Atari2600Machine {
     pub(crate) fn cold_boot(&self, region: Atari2600Region) -> Self {
         match region {
             Atari2600Region::Ntsc => {
-                dispatch!(self,m=>Self::Ntsc(m.cold_boot_for::<machine_atari_2600::Board>()))
+                dispatch!(self,m=>Self::Ntsc(m.cold_boot_for::<emu198x_machine_atari_2600::Board>()))
             }
             Atari2600Region::Pal => {
-                dispatch!(self,m=>Self::Pal(m.cold_boot_for::<machine_atari_2600_pal::Board>()))
+                dispatch!(self,m=>Self::Pal(m.cold_boot_for::<emu198x_machine_atari_2600_pal::Board>()))
             }
         }
     }

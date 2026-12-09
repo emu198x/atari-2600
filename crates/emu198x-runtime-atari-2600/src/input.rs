@@ -185,7 +185,7 @@ fn step_drive(cache: &mut ControllerCache, port: u8, step: i8) -> u8 {
 /// Map a keypad-controller key name to its `(row, col)` matrix cell. Accepts a
 /// `keypad…`/`kp…` prefix on the key face: digits `0`-`9`, `star`/`*`, and
 /// `pound`/`hash`/`#`. The matrix layout is documented in
-/// `machine_atari_2600::keypad`.
+/// `emu198x_machine_atari_2600::keypad`.
 fn keypad_cell(name: &str) -> Option<(u8, u8)> {
     let lower = name.to_ascii_lowercase();
     let face = lower
@@ -266,7 +266,7 @@ mod tests {
         drive_rotation, is_fire, is_genesis_c, joystick_bit, keypad_cell, paddle_index,
     };
     use crate::machine::Atari2600Machine as Atari2600;
-    use common_atari_2600::Atari2600Region;
+    use emu198x_common_atari_2600::Atari2600Region;
     use std::borrow::Cow;
 
     fn trap_machine() -> Atari2600 {

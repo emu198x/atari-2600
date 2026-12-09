@@ -5,7 +5,7 @@
 //! device rate.
 
 use crate::machine::Atari2600Machine as Atari2600;
-use common_atari_2600::Atari2600Region;
+use emu198x_common_atari_2600::Atari2600Region;
 use emu198x_shell::{
     AudioPacket, CapabilitySet, ControlCommand, FramePacket, HostIo, MachineCore, MachineError,
     MachineProfile, MachineTime, MediaKind, MediaSet, PixelFormat, ResetKind, RunResult,

@@ -11,10 +11,10 @@
 
 use std::path::PathBuf;
 
+use emu198x_runtime_atari_2600::{Atari2600Runtime, Model};
 use emu198x_shell::{
     HostIo, MachineCore, MachineTime, NullAudioSink, NullFrameSink, NullTraceSink,
 };
-use runtime_atari_2600::{Atari2600Runtime, Model};
 
 const MODEL: Model = Model::Vcs2600Ntsc;
 /// Colour clocks in one NTSC frame, near enough for a sixty-frame settle.

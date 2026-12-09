@@ -4,8 +4,8 @@
 //! generic `query` surface. A small synthetic cartridge makes the machine
 //! debuggable without an external ROM.
 
+use emu198x_runtime_atari_2600::{Atari2600Runtime, Atari2600SessionQueryProvider, Model};
 use emu198x_shell::SessionQueryProvider;
-use runtime_atari_2600::{Atari2600Runtime, Atari2600SessionQueryProvider, Model};
 
 fn loaded() -> Atari2600Runtime {
     Atari2600Runtime::new(Model::Vcs2600Ntsc, vec![0u8; 4096]).expect("synthetic cart builds")

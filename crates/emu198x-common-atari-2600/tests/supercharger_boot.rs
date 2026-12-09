@@ -10,7 +10,7 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-use common_atari_2600::{Atari2600Region, Atari2600State};
+use emu198x_common_atari_2600::{Atari2600Region, Atari2600State};
 
 fn cart_path() -> Option<PathBuf> {
     if let Ok(p) = env::var("EMU198X_SUPERCHARGER_CART") {
