@@ -206,7 +206,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-atari-2600"
-version = "0.53.3"
+version = "0.53.4"
 dependencies = [
  "emu198x-atari-tia",
  "emu198x-mos-6502",
@@ -219,14 +219,14 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-atari-2600"
-version = "0.53.3"
+version = "0.53.4"
 dependencies = [
  "emu198x-common-atari-2600",
 ]
 
 [[package]]
 name = "emu198x-machine-atari-2600-pal"
-version = "0.53.3"
+version = "0.53.4"
 dependencies = [
  "emu198x-common-atari-2600",
 ]
@@ -252,7 +252,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-atari-2600"
-version = "0.54.0"
+version = "0.54.1"
 dependencies = [
  "emu198x-atari-tia",
  "emu198x-common-atari-2600",
