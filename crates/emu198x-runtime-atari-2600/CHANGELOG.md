@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.2](https://github.com/emu198x/atari-2600/compare/emu198x-runtime-atari-2600-v0.54.1...emu198x-runtime-atari-2600-v0.54.2) - 2026-12-30
+
+### Performance
+
+- run the Atari 2600 with 4% less processor time
+
 ## [0.54.1](https://github.com/emu198x/atari-2600/compare/emu198x-runtime-atari-2600-v0.54.0...emu198x-runtime-atari-2600-v0.54.1) - 2026-12-22
 
 ### Fixed
