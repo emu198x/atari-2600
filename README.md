@@ -21,6 +21,7 @@ The runtime takes host input events by controller jack, 1 (left) or 2 (right):
 | `Button` | `up`, `down`, `left`, `right`, `fire` | the joystick in that jack |
 | `Axis` | `x`, `y` | the jack's first and second paddle, positive clockwise |
 | `Button` | `right`, `left` | the first and second paddle's button, which share those joystick lines |
+| `Aim` | | the first paddle, left to right across the picture |
 
 A whole axis covers the clockwise third of a paddle's travel, which takes up to
 one frame to read. The games I have tried look no further, and it puts a centred
