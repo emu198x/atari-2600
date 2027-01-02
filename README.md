@@ -28,6 +28,11 @@ one frame to read. The games I have tried look no further, and it puts a centred
 control near the middle of the screen. `set_paddle` on a machine turns the whole
 knob.
 
+Each jack starts with a pair of paddles plugged in. `set_paddles_fitted` on the
+runtime unplugs them, and the jack's two paddle lines then read low, as they do
+with a joystick. *Astroblast* checks at power-on and uses a joystick only if the
+left jack has no paddle. Turning a paddle plugs its pair back in.
+
 How fast a paddle charges is still uncertain. The pot and the capacitor are in
 Atari's service manual, but I have found no published figure for the voltage at
 which the TIA reads the line as high, and other emulators disagree about it.

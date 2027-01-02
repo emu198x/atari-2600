@@ -21,6 +21,9 @@
 //! right" (Atari, *Super Breakout* instructions, 1981, p. 4). The whole axis
 //! covers the part of the knob that games read: see [`PADDLE_TRAVEL`].
 //!
+//! A host can unplug the paddles with `Atari2600Runtime::set_paddles_fitted`.
+//! The first event that turns one plugs that jack's pair back in.
+//!
 //! An [`InputEvent::Aim`] turns the jack's first paddle, from left to right
 //! across the picture, so that a mouse can stand in for one. Aiming off the
 //! picture leaves the paddle where it was.
@@ -144,6 +147,15 @@ pub(crate) fn apply_input_event(
             }
         }
         _ => {}
+    }
+}
+
+/// The jack whose paddle `event` turns, if it turns one.
+pub(crate) fn turned_paddle_port(event: &InputEvent) -> Option<u8> {
+    match event {
+        InputEvent::Axis { port, name, .. } => paddle_index(name.as_ref(), *port).map(|_| *port),
+        InputEvent::Aim { port, at: Some(_) } => Some(*port),
+        _ => None,
     }
 }
 

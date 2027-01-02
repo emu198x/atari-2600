@@ -12,7 +12,7 @@ use emu198x_shell::{
     StopReason,
 };
 
-use crate::input::{ControllerCache, apply_input_event};
+use crate::input::{ControllerCache, apply_input_event, turned_paddle_port};
 use crate::profiles::{Model, profile_for};
 use crate::snapshot;
 use emu198x_shell::display::Display;
@@ -26,6 +26,11 @@ pub struct Atari2600Runtime {
     rgba_width: u32,
     rgba_height: u32,
     controller_cache: ControllerCache,
+    /// Which jacks hold a pair of paddles whenever a console is switched on.
+    paddles_fitted: [bool; 2],
+    /// Which jacks of the running console are known to hold paddles. A save
+    /// carries the state of the lines but not what was plugged in.
+    paddles_known: [bool; 2],
 }
 
 impl Atari2600Runtime {
@@ -40,7 +45,41 @@ impl Atari2600Runtime {
             rgba_width: 0,
             rgba_height: 0,
             controller_cache: ControllerCache::default(),
+            paddles_fitted: [true; 2],
+            paddles_known: [false; 2],
         }
+    }
+
+    /// Plug a pair of paddles into `port` (1, the left jack, or 2), or unplug
+    /// them. Both jacks start with a pair.
+    ///
+    /// Without them the jack's two paddle lines read low, as they do with a
+    /// joystick or nothing plugged in. Some games look: *Astroblast* picks the
+    /// joystick only if the left jack has no paddle.
+    ///
+    /// The choice outlasts a reset and a change of cartridge or console. A
+    /// loaded save keeps the jacks as they were when it was made. Turning a
+    /// paddle, with an [`Axis`](emu198x_shell::InputEvent::Axis) or an
+    /// [`Aim`](emu198x_shell::InputEvent::Aim) event, plugs its pair in.
+    pub fn set_paddles_fitted(&mut self, port: u8, fitted: bool) {
+        let jack = usize::from(port == 2);
+        self.paddles_fitted[jack] = fitted;
+        self.paddles_known[jack] = fitted;
+        if let Some(machine) = &mut self.machine {
+            machine.set_paddles_fitted(port, fitted);
+        }
+    }
+
+    /// Install a console that has just been switched on, with the chosen
+    /// controllers in its jacks.
+    fn start_machine(&mut self, mut machine: Option<Atari2600>) {
+        if let Some(machine) = &mut machine {
+            for (port, fitted) in [1, 2].into_iter().zip(self.paddles_fitted) {
+                machine.set_paddles_fitted(port, fitted);
+            }
+        }
+        self.set_machine(machine);
+        self.paddles_known = self.paddles_fitted;
     }
 
     /// Build directly from a cartridge ROM image.
@@ -66,7 +105,7 @@ impl Atari2600Runtime {
                 reason,
             }
         })?;
-        self.set_machine(Some(machine));
+        self.start_machine(Some(machine));
         Ok(())
     }
 
@@ -107,6 +146,7 @@ impl Atari2600Runtime {
             self.rgba_framebuffer = vec![0; (self.rgba_width * self.rgba_height * 4) as usize];
         }
         self.machine = machine;
+        self.paddles_known = [false; 2];
         self.update_rgba_framebuffer();
     }
 
@@ -119,7 +159,7 @@ impl Atari2600Runtime {
 
     fn rebuild_machine(&mut self) {
         let machine = self.machine.as_ref().map(Atari2600::power_cycle);
-        self.set_machine(machine);
+        self.start_machine(machine);
     }
 
     fn update_rgba_framebuffer(&mut self) {
@@ -180,7 +220,8 @@ impl emu198x_shell::FamilyRuntime for Atari2600Runtime {
         firmware: &emu198x_shell::FirmwareSet<'_>,
     ) -> Result<Self, MachineError> {
         let mut replacement = Self::from_firmware(model, firmware)?;
-        replacement.set_machine(
+        replacement.paddles_fitted = self.paddles_fitted;
+        replacement.start_machine(
             self.machine
                 .as_ref()
                 .map(|machine| machine.cold_boot(replacement.machine_region())),
@@ -204,6 +245,11 @@ impl Atari2600Runtime {
         }
 
         for event in host.input_events {
+            if let Some(port) = turned_paddle_port(event)
+                && !self.paddles_known[usize::from(port == 2)]
+            {
+                self.set_paddles_fitted(port, true);
+            }
             if let Some(machine) = self.machine.as_mut() {
                 apply_input_event(machine, &mut self.controller_cache, event);
             }

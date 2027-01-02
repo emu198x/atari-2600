@@ -106,6 +106,10 @@ impl Atari2600Machine {
         dispatch!(self,m=>m.set_paddle(index, value))
     }
     /// Delegate to the active board.
+    pub fn set_paddles_fitted(&mut self, port: u8, fitted: bool) {
+        dispatch!(self,m=>m.set_paddles_fitted(port, fitted))
+    }
+    /// Delegate to the active board.
     pub fn set_fire(&mut self, port: u8, pressed: bool) {
         dispatch!(self,m=>m.set_fire(port, pressed))
     }
