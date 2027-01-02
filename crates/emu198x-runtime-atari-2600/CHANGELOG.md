@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.3](https://github.com/emu198x/atari-2600/compare/emu198x-runtime-atari-2600-v0.54.2...emu198x-runtime-atari-2600-v0.54.3) - 2027-01-02
+
+### Fixed
+
+- turn Atari 2600 paddles the right way
+
 ## [0.54.2](https://github.com/emu198x/atari-2600/compare/emu198x-runtime-atari-2600-v0.54.1...emu198x-runtime-atari-2600-v0.54.2) - 2026-12-30
 
 ### Performance
