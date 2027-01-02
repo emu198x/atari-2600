@@ -41,6 +41,13 @@ How fast a paddle charges is still uncertain. The pot and the capacitor are in
 Atari's service manual, but I have found no published figure for the voltage at
 which the TIA reads the line as high, and other emulators disagree about it.
 
+## The 32-in-1 cartridge
+
+Atari's 32-in-1 (CX26163, 1988) has no menu: "each time the player turns the
+power off and on, a new game is selected", in order (AtariProtos, *32 in 1*).
+`reset` does the same here, from *UFO* to *Home Run* and round again. A save, or
+a change between NTSC and PAL, keeps the game. The games are PAL ones.
+
 ## The 128-in-1 Junior
 
 Atari sold a 2600 Junior in Australia in 1991 with 128 games built in. The four

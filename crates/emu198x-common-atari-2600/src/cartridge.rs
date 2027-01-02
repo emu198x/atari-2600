@@ -14,8 +14,8 @@ use crate::supercharger::{ArEffect, Supercharger, is_supercharger};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum BankingScheme {
     /// 2KB or 4KB, no banking. Also the ROMs built into the 128-in-1 Junior
-    /// console: a game in them can't switch banks, and [`Cartridge::bank`] is
-    /// the game the console has chosen.
+    /// console and the 32-in-1 cartridge: a game in them can't switch banks,
+    /// and [`Cartridge::bank`] is the game that was chosen at power-on.
     None,
     /// F8: 8KB, 2 banks. Hotspots `$1FF8`/`$1FF9`.
     F8,
@@ -191,6 +191,23 @@ fn is_built_in_games(data: &[u8]) -> bool {
         )
 }
 
+/// The size of one game in the 32-in-1 cartridge.
+const THIRTY_TWO_IN_1_GAME_SIZE: usize = 2048;
+
+/// Whether this is Atari's 32-in-1 cartridge (CX26163, 1988).
+///
+/// It is "32 banks of 2K" (Kevin Horton, *Cart Information*, version 6.00,
+/// 1997). "Each time the player turns the power off and on, a new game is
+/// selected", in order (AtariProtos, *32 in 1*). All 32 banks of the dump are
+/// games that TOSEC also has as separate 2 KiB images, in TOSEC's order from
+/// 00, *UFO*, to 31, *Home Run*.
+///
+/// As with [`is_built_in_games`], nothing in the contents says so, so only this
+/// exact image counts.
+fn is_thirty_two_in_1(data: &[u8]) -> bool {
+    data.len() == 32 * THIRTY_TWO_IN_1_GAME_SIZE && crc32(data) == 0xEAEF_28EA
+}
+
 /// CRC-32/ISO-HDLC, as recorded in ROM catalogues.
 fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
@@ -223,6 +240,13 @@ impl Cartridge {
                 data,
                 BankingScheme::None,
                 BUILT_IN_GAME_SIZE,
+            ));
+        }
+        if is_thirty_two_in_1(data) {
+            return Ok(Self::from_layout(
+                data,
+                BankingScheme::None,
+                THIRTY_TWO_IN_1_GAME_SIZE,
             ));
         }
         let is_ar = is_supercharger(data.len());
@@ -274,8 +298,8 @@ impl Cartridge {
         Ok(Self::from_layout(data, scheme, bank_size))
     }
 
-    /// The same cartridge at power-on. A ROM of built-in games keeps the game
-    /// that was chosen.
+    /// The same cartridge at power-on. One that holds a game per power cycle
+    /// keeps the game that was chosen.
     pub(crate) fn cold_boot(&self) -> Self {
         let mut cart = Self::from_layout(&self.rom, self.scheme, self.bank_size);
         if self.scheme == BankingScheme::None {
@@ -284,11 +308,11 @@ impl Cartridge {
         cart
     }
 
-    /// Choose the next built-in game, going back to the first after the last.
-    /// Does nothing to an ordinary cartridge.
+    /// Choose the next game, going back to the first after the last. Does
+    /// nothing to an ordinary cartridge, which has only one.
     pub(crate) fn next_game(&mut self) {
-        if self.scheme == BankingScheme::None && self.rom.len() > BUILT_IN_GAME_SIZE {
-            self.bank = (self.bank + 1) % (self.rom.len() / BUILT_IN_GAME_SIZE);
+        if self.scheme == BankingScheme::None && self.rom.len() > self.bank_size {
+            self.bank = (self.bank + 1) % (self.rom.len() / self.bank_size);
         }
     }
 
@@ -300,7 +324,7 @@ impl Cartridge {
         // banks, so the last-bank default would misboot a real EF cart.
         let bank = match scheme {
             BankingScheme::Ef => 1,
-            // The first built-in game; a plain 2 KB or 4 KB ROM has only one.
+            // The first game; a plain 2 KB or 4 KB ROM has only one.
             BankingScheme::None => 0,
             // 3E uses the dedicated three_e_* state, not `bank`; UA/0840/E7
             // power on at bank 0 (E7 = ROM bank 0 in its $1000 window).
@@ -593,7 +617,8 @@ impl Cartridge {
                 .unwrap_or(0);
         }
         if self.bank_size <= 2048 {
-            self.rom[offset % self.rom.len()]
+            // A 2 KB game answers twice in the window.
+            self.rom[self.bank * self.bank_size + offset % self.bank_size]
         } else {
             let idx = self.bank * self.bank_size + offset;
             self.rom.get(idx).copied().unwrap_or(0)
@@ -1056,24 +1081,37 @@ mod tests {
         rom
     }
 
+    /// Thirty-two 2 KB games, each filled with its number.
+    fn thirty_two_games() -> Vec<u8> {
+        (0..32u8)
+            .flat_map(|game| [game; THIRTY_TWO_IN_1_GAME_SIZE])
+            .collect()
+    }
+
     #[test]
-    fn built_in_games_cannot_switch_the_rom() {
-        let mut cart =
-            Cartridge::from_layout(&sixteen_games(), BankingScheme::None, BUILT_IN_GAME_SIZE);
-        for game in (0..16).chain([0]) {
-            assert_eq!(cart.bank(), game);
-            for addr in 0x0000..=0x1FFF_u16 {
-                if addr & 0x1000 != 0 {
-                    cart.read(addr);
-                    cart.write(addr, 0xFF);
+    fn a_game_per_power_cycle_cannot_switch_the_rom() {
+        for (rom, size, games) in [
+            (sixteen_games(), BUILT_IN_GAME_SIZE, 16),
+            (thirty_two_games(), THIRTY_TWO_IN_1_GAME_SIZE, 32),
+        ] {
+            let mut cart = Cartridge::from_layout(&rom, BankingScheme::None, size);
+            for game in (0..games).chain([0]) {
+                assert_eq!(cart.bank(), game);
+                for addr in 0x0000..=0x1FFF_u16 {
+                    if addr & 0x1000 != 0 {
+                        cart.read(addr);
+                        cart.write(addr, 0xFF);
+                    }
+                    cart.snoop(addr);
+                    cart.snoop_write(addr, 5);
+                    cart.snoop_fe(addr, 0xFF);
                 }
-                cart.snoop(addr);
-                cart.snoop_write(addr, 5);
-                cart.snoop_fe(addr, 0xFF);
+                for addr in [0x1400, 0x1C00] {
+                    assert_eq!(cart.read(addr), game as u8);
+                }
+                assert_eq!(cart.cold_boot().bank(), game, "a cold boot keeps the game");
+                cart.next_game();
             }
-            assert_eq!(cart.read(0x1800), game as u8);
-            assert_eq!(cart.cold_boot().bank(), game, "a cold boot keeps the game");
-            cart.next_game();
         }
     }
 
