@@ -33,6 +33,10 @@ runtime unplugs them, and the jack's two paddle lines then read low, as they do
 with a joystick. *Astroblast* checks at power-on and uses a joystick only if the
 left jack has no paddle. Turning a paddle plugs its pair back in.
 
+A keypad key (`keypad1`, say) plugs a keypad into its jack. *Codebreaker* and the
+other keypad games read an empty jack as keys held down, so a host without
+paddles should send one key's release to each jack before the first frame.
+
 How fast a paddle charges is still uncertain. The pot and the capacitor are in
 Atari's service manual, but I have found no published figure for the voltage at
 which the TIA reads the line as high, and other emulators disagree about it.
