@@ -203,3 +203,18 @@ fn aiming_can_turn_a_jacks_second_paddle() {
         }
     }
 }
+
+#[test]
+fn a_released_key_plugs_a_keypad_into_an_empty_jack() {
+    let mut runtime = Atari2600Runtime::new(Model::default(), paddle_finder()).expect("cart");
+    runtime.set_paddles_fitted(1, false);
+    runtime.set_paddles_fitted(2, false);
+    let release = InputEvent::Button {
+        port: 1,
+        name: "keypad1".into(),
+        pressed: false,
+    };
+    run(&mut runtime, &[release]);
+    // A keypad holds its lines high until a key is pressed.
+    assert_eq!(found(&runtime), [true, true, false, false]);
+}
