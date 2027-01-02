@@ -162,3 +162,44 @@ fn a_save_keeps_its_jacks_until_a_paddle_turns() {
         }
     }
 }
+
+#[test]
+fn aiming_can_turn_a_jacks_second_paddle() {
+    // Fully clockwise charges in 8 lines; where a paddle starts takes hundreds.
+    fn turned(runtime: &mut Atari2600Runtime, port: u8) -> [bool; 4] {
+        let at = Some((i16::MAX, 0));
+        run(runtime, &[InputEvent::Aim { port, at }]);
+        let machine = runtime.machine_mut().expect("machine");
+        machine.poke(0x01, 0x80);
+        machine.step_instruction();
+        machine.poke(0x01, 0x00);
+        let start = machine.master_clock();
+        while machine.master_clock() < start + 40 * 228 {
+            machine.step_instruction();
+        }
+        charged(runtime)
+    }
+    for (port, first) in [(1, 0), (2, 2)] {
+        for second in [false, true] {
+            let new = || Atari2600Runtime::new(Model::default(), paddle_finder()).expect("cart");
+            let expected = [0, 1, 2, 3].map(|line| line == first + usize::from(second));
+            let mut runtime = new();
+            runtime.set_aim_paddle(port, second);
+            assert_eq!(turned(&mut runtime, port), expected);
+
+            // The choice goes with the player to another console.
+            let mut other = runtime
+                .replacement(Model::Vcs2600Pal, &FirmwareSet::new())
+                .expect("other console");
+            assert_eq!(turned(&mut other, port), expected);
+            runtime.reset(ResetKind::Hard);
+            assert_eq!(turned(&mut runtime, port), expected);
+
+            // The other jack keeps its first paddle.
+            let mut runtime = new();
+            runtime.set_aim_paddle(port, second);
+            let other_first = [0, 1, 2, 3].map(|line| line == 2 - first);
+            assert_eq!(turned(&mut runtime, 3 - port), other_first);
+        }
+    }
+}

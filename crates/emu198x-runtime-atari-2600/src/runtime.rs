@@ -70,6 +70,16 @@ impl Atari2600Runtime {
         }
     }
 
+    /// Choose which paddle of `port` (1, the left jack, or 2) an
+    /// [`Aim`](emu198x_shell::InputEvent::Aim) event turns: the first, which it
+    /// is until a host says otherwise, or the second.
+    ///
+    /// Some games give player one the second paddle: *Canyon Bomber* and
+    /// *Astroblast* do.
+    pub fn set_aim_paddle(&mut self, port: u8, second: bool) {
+        self.controller_cache.aim_second[usize::from(port == 2)] = second;
+    }
+
     /// Install a console that has just been switched on, with the chosen
     /// controllers in its jacks.
     fn start_machine(&mut self, mut machine: Option<Atari2600>) {
@@ -221,6 +231,7 @@ impl emu198x_shell::FamilyRuntime for Atari2600Runtime {
     ) -> Result<Self, MachineError> {
         let mut replacement = Self::from_firmware(model, firmware)?;
         replacement.paddles_fitted = self.paddles_fitted;
+        replacement.controller_cache.aim_second = self.controller_cache.aim_second;
         replacement.start_machine(
             self.machine
                 .as_ref()
