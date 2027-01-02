@@ -18,10 +18,33 @@
 //! capacitor-charge inputs: the left jack (port 1) carries paddles INPT0/INPT1,
 //! the right jack (port 2) INPT2/INPT3. Positive is clockwise, which charges
 //! sooner and moves a paddle right: "Turn the knob clockwise to move the paddle
-//! right" (Atari, *Super Breakout* instructions, 1981, p. 4).
+//! right" (Atari, *Super Breakout* instructions, 1981, p. 4). The whole axis
+//! covers the part of the knob that games read: see [`PADDLE_TRAVEL`].
+//!
+//! The paddles' buttons are on the jack's joystick lines, so they have no names
+//! of their own: the first paddle's is `right` and the second's is `left`
+//! (Atari, *2600/2600A VCS Domestic Field Service Manual*, 1983, figure 7-4:
+//! the pot on pin 5 has its button on pin 4, and the pot on pin 9 on pin 3).
 
 use crate::machine::Atari2600Machine as Atari2600;
 use emu198x_shell::InputEvent;
+
+/// The pot position at the anticlockwise end of a host axis, where 255 is the
+/// end of the knob's own travel. The clockwise end is 0.
+///
+/// A paddle is a 1 megohm pot charging 0.068 uF (Atari, *2600/2600A VCS
+/// Domestic Field Service Manual*, 1983, section 7 and the parts list), which
+/// takes far longer than a frame to charge at the anticlockwise end. Games time
+/// it against the scanlines they draw, and stop looking after about one
+/// picture. *Breakout*, *Circus Atari*, *Demons to Diamonds*, *Eggomania* and
+/// *Bachelor Party* use positions 14 to 74 between them, and beyond that the
+/// bat rests against a wall. A player finds that part of the knob by feel, but
+/// a stick springs back to the middle, and a mouse has only the picture's width.
+///
+/// The TIA crate takes about 263 lines to read 92, which is one NTSC frame, and puts a centred control near
+/// the middle of each of those games. `set_paddle` on the machine still turns
+/// the whole knob.
+const PADDLE_TRAVEL: i32 = 92;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ControllerCache {
@@ -124,11 +147,11 @@ fn paddle_index(name: &str, port: u8) -> Option<u8> {
     })
 }
 
-/// Scale a normalized signed axis (`i16::MIN..=i16::MAX`) onto the 8-bit paddle
-/// pot position (`0..=255`, `0` charging fastest); `0` lands near centre.
+/// Scale a normalized signed axis (`i16::MIN..=i16::MAX`) onto the paddle pot
+/// positions games read: [`PADDLE_TRAVEL`] down to 0, which charges fastest.
 fn axis_to_pot8(value: i16) -> u8 {
     let shifted = i32::from(i16::MAX) - i32::from(value); // 0..=65535
-    u8::try_from((shifted * 255) / 65535).unwrap_or(255)
+    u8::try_from((shifted * PADDLE_TRAVEL + 32767) / 65535).unwrap_or(u8::MAX)
 }
 
 fn joystick_bit(name: &str, port: u8) -> Option<u8> {
@@ -360,6 +383,36 @@ mod tests {
         }
     }
 
+    /// Scanlines from power-on until `inpt` reads high, after `events`.
+    fn charge_lines(inpt: u8, events: &[InputEvent]) -> u64 {
+        let mut m = trap_machine();
+        for event in events {
+            apply_input_event(&mut m, &mut ControllerCache::default(), event);
+        }
+        while m.tia().read(inpt) & 0x80 == 0 {
+            m.step_instruction();
+        }
+        m.master_clock() / 228
+    }
+
+    fn turn(value: i16) -> InputEvent {
+        InputEvent::Axis {
+            port: 1,
+            name: Cow::Borrowed("x"),
+            value,
+        }
+    }
+
+    #[test]
+    fn the_whole_axis_covers_one_frame_of_charging() {
+        let [left, centre, right] = [i16::MIN, 0, i16::MAX].map(|v| charge_lines(8, &[turn(v)]));
+        assert_eq!(right, 0);
+        assert!((255..=265).contains(&left), "{left} lines");
+        // *Breakout* puts its bat against the right wall at about 57 lines and
+        // against the left at about 194.
+        assert!((115..=140).contains(&centre), "{centre} lines");
+    }
+
     fn rotate(port: u8, name: &'static str) -> InputEvent {
         InputEvent::Button {
             port,
@@ -516,9 +569,9 @@ mod tests {
     }
 
     #[test]
-    fn axis_scales_to_the_8bit_pot_range() {
-        assert_eq!(axis_to_pot8(i16::MIN), 255);
+    fn axis_scales_to_the_positions_games_read() {
+        assert_eq!(axis_to_pot8(i16::MIN), 92);
         assert_eq!(axis_to_pot8(i16::MAX), 0);
-        assert!((120..=136).contains(&axis_to_pot8(0)));
+        assert_eq!(axis_to_pot8(0), 46);
     }
 }
