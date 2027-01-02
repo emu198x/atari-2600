@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.6](https://github.com/emu198x/atari-2600/compare/emu198x-runtime-atari-2600-v0.54.5...emu198x-runtime-atari-2600-v0.54.6) - 2027-01-02
+
+### Added
+
+- turn a jack's second paddle with the mouse
+- let a game find a joystick in place of the paddles
+
 ## [0.54.5](https://github.com/emu198x/atari-2600/compare/emu198x-runtime-atari-2600-v0.54.4...emu198x-runtime-atari-2600-v0.54.5) - 2027-01-02
 
 ### Added
