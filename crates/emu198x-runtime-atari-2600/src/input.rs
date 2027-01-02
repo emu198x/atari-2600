@@ -21,6 +21,10 @@
 //! right" (Atari, *Super Breakout* instructions, 1981, p. 4). The whole axis
 //! covers the part of the knob that games read: see [`PADDLE_TRAVEL`].
 //!
+//! An [`InputEvent::Aim`] turns the jack's first paddle, from left to right
+//! across the picture, so that a mouse can stand in for one. Aiming off the
+//! picture leaves the paddle where it was.
+//!
 //! The paddles' buttons are on the jack's joystick lines, so they have no names
 //! of their own: the first paddle's is `right` and the second's is `left`
 //! (Atari, *2600/2600A VCS Domestic Field Service Manual*, 1983, figure 7-4:
@@ -129,6 +133,14 @@ pub(crate) fn apply_input_event(
         InputEvent::Axis { port, name, value } => {
             if let Some(index) = paddle_index(name.as_ref(), *port) {
                 machine.set_paddle(index, axis_to_pot8(*value));
+            }
+        }
+        InputEvent::Aim {
+            port,
+            at: Some((x, _)),
+        } => {
+            if let Some(index) = paddle_index("x", *port) {
+                machine.set_paddle(index, axis_to_pot8(*x));
             }
         }
         _ => {}
@@ -411,6 +423,20 @@ mod tests {
         // *Breakout* puts its bat against the right wall at about 57 lines and
         // against the left at about 194.
         assert!((115..=140).contains(&centre), "{centre} lines");
+    }
+
+    #[test]
+    fn aiming_turns_the_jacks_first_paddle() {
+        let aim = |port, at| InputEvent::Aim { port, at };
+        for (port, inpt) in [(1, 8), (2, 10)] {
+            let lines = |x| charge_lines(inpt, &[aim(port, Some((x, 0)))]);
+            assert_eq!(lines(i16::MAX), 0);
+            assert_eq!(lines(0), charge_lines(8, &[turn(0)]));
+            assert_eq!(lines(i16::MIN), charge_lines(8, &[turn(i16::MIN)]));
+            // Off the picture, the paddle stays where it was.
+            let away = [aim(port, Some((i16::MAX, 0))), aim(port, None)];
+            assert_eq!(charge_lines(inpt, &away), 0);
+        }
     }
 
     fn rotate(port: u8, name: &'static str) -> InputEvent {
