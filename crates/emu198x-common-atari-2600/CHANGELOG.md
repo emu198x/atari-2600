@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.53.5](https://github.com/emu198x/atari-2600/compare/emu198x-common-atari-2600-v0.53.4...emu198x-common-atari-2600-v0.53.5) - 2027-01-02
+
+### Added
+
+- recognise the 128-in-1 Junior's built-in game ROMs
+
 ## [0.53.4](https://github.com/emu198x/atari-2600/compare/emu198x-common-atari-2600-v0.53.3...emu198x-common-atari-2600-v0.53.4) - 2026-12-22
 
 ### Fixed
