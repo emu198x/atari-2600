@@ -16,8 +16,9 @@
 //!
 //! Paddles arrive as [`InputEvent::Axis`] and drive the TIA's INPT0-3
 //! capacitor-charge inputs: the left jack (port 1) carries paddles INPT0/INPT1,
-//! the right jack (port 2) INPT2/INPT3. The signed host axis scales to the
-//! 8-bit pot position the TIA times against (0 charges fastest).
+//! the right jack (port 2) INPT2/INPT3. Positive is clockwise, which charges
+//! sooner and moves a paddle right: "Turn the knob clockwise to move the paddle
+//! right" (Atari, *Super Breakout* instructions, 1981, p. 4).
 
 use crate::machine::Atari2600Machine as Atari2600;
 use emu198x_shell::InputEvent;
@@ -124,9 +125,9 @@ fn paddle_index(name: &str, port: u8) -> Option<u8> {
 }
 
 /// Scale a normalized signed axis (`i16::MIN..=i16::MAX`) onto the 8-bit paddle
-/// pot position (`0..=255`); `0` lands near centre (`128`).
+/// pot position (`0..=255`, `0` charging fastest); `0` lands near centre.
 fn axis_to_pot8(value: i16) -> u8 {
-    let shifted = i32::from(value) - i32::from(i16::MIN); // 0..=65535
+    let shifted = i32::from(i16::MAX) - i32::from(value); // 0..=65535
     u8::try_from((shifted * 255) / 65535).unwrap_or(255)
 }
 
@@ -338,6 +339,27 @@ mod tests {
         assert_eq!(paddle_index("throttle", 1), None);
     }
 
+    #[test]
+    fn a_paddle_turned_clockwise_charges_sooner() {
+        for (port, name, inpt) in [(1, "x", 8), (1, "y", 9), (2, "x", 10), (2, "y", 11)] {
+            let charged = [i16::MIN, i16::MAX].map(|value| {
+                let mut m = trap_machine();
+                let event = InputEvent::Axis {
+                    port,
+                    name: Cow::Borrowed(name),
+                    value,
+                };
+                apply_input_event(&mut m, &mut ControllerCache::default(), &event);
+                // Long enough for the clockwise end, far too short for the other.
+                while m.master_clock() < 20 * 228 {
+                    m.step_instruction();
+                }
+                m.tia().read(inpt) & 0x80 != 0
+            });
+            assert_eq!(charged, [false, true], "INPT{}", inpt - 8);
+        }
+    }
+
     fn rotate(port: u8, name: &'static str) -> InputEvent {
         InputEvent::Button {
             port,
@@ -495,8 +517,8 @@ mod tests {
 
     #[test]
     fn axis_scales_to_the_8bit_pot_range() {
-        assert_eq!(axis_to_pot8(i16::MIN), 0);
-        assert_eq!(axis_to_pot8(i16::MAX), 255);
+        assert_eq!(axis_to_pot8(i16::MIN), 255);
+        assert_eq!(axis_to_pot8(i16::MAX), 0);
         assert!((120..=136).contains(&axis_to_pot8(0)));
     }
 }
