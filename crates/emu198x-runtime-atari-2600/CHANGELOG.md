@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.4](https://github.com/emu198x/atari-2600/compare/emu198x-runtime-atari-2600-v0.54.3...emu198x-runtime-atari-2600-v0.54.4) - 2027-01-02
+
+### Added
+
+- turn an Atari 2600 paddle with the mouse
+
+### Fixed
+
+- leave a centred Atari 2600 paddle near the middle
+
 ## [0.54.3](https://github.com/emu198x/atari-2600/compare/emu198x-runtime-atari-2600-v0.54.2...emu198x-runtime-atari-2600-v0.54.3) - 2027-01-02
 
 ### Fixed
