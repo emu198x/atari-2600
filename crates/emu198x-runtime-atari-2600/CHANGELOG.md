@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.5](https://github.com/emu198x/atari-2600/compare/emu198x-runtime-atari-2600-v0.54.4...emu198x-runtime-atari-2600-v0.54.5) - 2027-01-02
+
+### Added
+
+- step through the 128-in-1 Junior's games by switching it off and on
+
 ## [0.54.4](https://github.com/emu198x/atari-2600/compare/emu198x-runtime-atari-2600-v0.54.3...emu198x-runtime-atari-2600-v0.54.4) - 2027-01-02
 
 ### Added
