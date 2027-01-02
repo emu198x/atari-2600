@@ -47,6 +47,14 @@ impl<B: Atari2600Board> Atari2600Core<B> {
     pub fn cold_boot(&self) -> Self {
         self.cold_boot_for::<B>()
     }
+    /// Switch this board off and on: a cold boot, except that a ROM of built-in
+    /// games moves on to its next game.
+    pub fn power_cycle(&self) -> Self {
+        Self {
+            state: self.state.power_cycle(),
+            board: std::marker::PhantomData,
+        }
+    }
     /// Common family operation: build another statically fixed board with this cartridge.
     pub fn cold_boot_for<C: Atari2600Board>(&self) -> Atari2600Core<C> {
         Atari2600Core {

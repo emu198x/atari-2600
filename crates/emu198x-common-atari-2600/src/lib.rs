@@ -129,6 +129,17 @@ impl Atari2600State {
         Self::from_cartridge(self.cart.cold_boot(), region)
     }
 
+    /// Switch the console off and on with the installed cartridge.
+    ///
+    /// This is [`Self::cold_boot`], except that a ROM of built-in games moves
+    /// on to its next game.
+    #[must_use]
+    pub fn power_cycle(&self) -> Self {
+        let mut cart = self.cart.cold_boot();
+        cart.next_game();
+        Self::from_cartridge(cart, self.region)
+    }
+
     fn from_cartridge(mut cart: Cartridge, region: Atari2600Region) -> Self {
         cart.set_dpc_clock_rate(region.cpu_clock_hz());
         let mut cpu = M6502::new();
