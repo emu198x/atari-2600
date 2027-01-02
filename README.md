@@ -39,6 +39,13 @@ power off and on, a new game is selected", in order (AtariProtos, *32 in 1*).
 `reset` does the same here, from *UFO* to *Home Run* and round again. A save, or
 a change between NTSC and PAL, keeps the game. The games are PAL ones.
 
+## MegaBoy
+
+Dynacom's *MegaBoy* has sixteen 4 KB banks and one hotspot, `$1FF0`, that steps
+to the next (Kevin Horton, *Cart Information*, 1997). No other cartridge is
+known to work that way, so it is recognised by its CRC. `Cartridge::scheme`
+reports it as EF, and `Cartridge::steps_through_banks` tells them apart.
+
 ## The 128-in-1 Junior
 
 Atari sold a 2600 Junior in Australia in 1991 with 128 games built in. The four

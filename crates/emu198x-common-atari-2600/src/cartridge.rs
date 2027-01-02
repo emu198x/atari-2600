@@ -32,8 +32,12 @@ pub enum BankingScheme {
     /// `$1100-$11FF`.
     Fa,
     /// EF: 64KB as sixteen 4KB banks, selected by hotspots `$1FE0-$1FEF`.
-    /// Address-decode only; the EFSC variant adds the Superchip overlay (the
-    /// `superchip` flag), detected independently of the base scheme.
+    /// Address-decode only; the EFSC variant adds the Superchip overlay
+    /// ([`Cartridge::has_superchip`]), detected independently of the base scheme.
+    ///
+    /// Dynacom's MegaBoy is reported as EF too. It has the same sixteen banks,
+    /// but one hotspot, `$1FF0`, which steps to the next of them (F0): see
+    /// [`Cartridge::steps_through_banks`].
     Ef,
     /// UA Limited: 8KB, two 4KB banks. Unusually, the bank-select hotspots sit
     /// *outside* the cart window — accessing `$0220` selects bank 0 and `$0240`
@@ -98,11 +102,8 @@ pub struct Cartridge {
     /// E7 only: the 256-byte RAM bank (0-3) mapped at `$1800-$19FF`. The
     /// `$1000-$17FF` window bank reuses `bank` (0-7; 7 = the 1 KB RAM).
     e7_ram_bank: usize,
-    /// Superchip (SARA) overlay: 128 bytes of RAM at the bottom of the window
-    /// (write port `$1000-$107F`, read port `$1080-$10FF`), present in every
-    /// bank. Layered over F8/F6/F4/EF when detected; uses the first 128 bytes
-    /// of `ram`.
-    superchip: bool,
+    /// How the board differs from a plain one of its scheme.
+    extra: BoardExtra,
     /// FE only: armed by an access to `$01FE`; the next access's bus value then
     /// selects the bank.
     fe_armed: bool,
@@ -128,6 +129,24 @@ pub struct Cartridge {
     /// distinct-access counter and RIOT RAM (the integration the other schemes
     /// don't need).
     supercharger: Option<Supercharger>,
+}
+
+/// How a cartridge board differs from a plain one of its [`BankingScheme`].
+///
+/// Saves used to hold a `bool` here that said whether there was a Superchip,
+/// so the first two must stay first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+enum BoardExtra {
+    None,
+    /// Superchip (SARA) overlay: 128 bytes of RAM at the bottom of the window
+    /// (write port `$1000-$107F`, read port `$1080-$10FF`), present in every
+    /// bank. Layered over F8/F6/F4/EF when detected; uses the first 128 bytes
+    /// of `ram`.
+    Superchip,
+    /// F0: 64KB as sixteen 4KB banks, like EF, but any access to `$1FF0` steps
+    /// to the next one. Used by Dynacom's MegaBoy alone, and kept out of
+    /// [`BankingScheme`] because a new variant there would break its callers.
+    SteppingBank,
 }
 
 /// E0 slice size: 1 KB.
@@ -206,6 +225,17 @@ const THIRTY_TWO_IN_1_GAME_SIZE: usize = 2048;
 /// exact image counts.
 fn is_thirty_two_in_1(data: &[u8]) -> bool {
     data.len() == 32 * THIRTY_TWO_IN_1_GAME_SIZE && crc32(data) == 0xEAEF_28EA
+}
+
+/// Whether this is Dynacom's educational cartridge, *MegaBoy*.
+///
+/// "Accessing 1FF0 will increment the current bank. The program uses location
+/// 1FEC to tell it which bank it's in" (Kevin Horton, *Cart Information*,
+/// version 6.00, 1997, which knows of no other cartridge like it). The dump
+/// agrees: each bank holds its own number, 0 to 15, at `$1FEC`, after a loop
+/// that stores to `$1FF0` until that byte is the bank it wants.
+fn is_megaboy(data: &[u8]) -> bool {
+    data.len() == 65536 && crc32(data) == 0x2691_4CE0
 }
 
 /// CRC-32/ISO-HDLC, as recorded in ROM catalogues.
@@ -318,11 +348,26 @@ impl Cartridge {
 
     fn from_layout(data: &[u8], scheme: BankingScheme, bank_size: usize) -> Self {
         let num_banks = data.len().checked_div(bank_size).unwrap_or(1);
+        // Superchip (SARA) is a 128-byte RAM overlay on the 4 KB-bank schemes,
+        // detected by the repeated-first-128-bytes padding in each bank.
+        let extra = if scheme == BankingScheme::Ef && is_megaboy(data) {
+            BoardExtra::SteppingBank
+        } else if matches!(
+            scheme,
+            BankingScheme::F8 | BankingScheme::F6 | BankingScheme::F4 | BankingScheme::Ef
+        ) && is_probably_sc(data)
+        {
+            BoardExtra::Superchip
+        } else {
+            BoardExtra::None
+        };
         // Power-on bank, per Stella's per-scheme `getStartBank`. Most multi-bank
         // schemes (F8/F6/F4/FA) boot from the last bank, but EF explicitly
         // resets to bank 1 — its reset vector isn't replicated across all 16
         // banks, so the last-bank default would misboot a real EF cart.
         let bank = match scheme {
+            // MegaBoy's own start-up code goes to bank 0 from any other.
+            BankingScheme::Ef if extra == BoardExtra::SteppingBank => 0,
             BankingScheme::Ef => 1,
             // The first game; a plain 2 KB or 4 KB ROM has only one.
             BankingScheme::None => 0,
@@ -338,18 +383,12 @@ impl Cartridge {
             | BankingScheme::Supercharger => 0,
             _ => num_banks.saturating_sub(1),
         };
-        // Superchip (SARA) is a 128-byte RAM overlay on the 4 KB-bank schemes,
-        // detected by the repeated-first-128-bytes padding in each bank.
-        let superchip = matches!(
-            scheme,
-            BankingScheme::F8 | BankingScheme::F6 | BankingScheme::F4 | BankingScheme::Ef
-        ) && is_probably_sc(data);
         let ram = match scheme {
             BankingScheme::Fa => vec![0u8; 256],
             BankingScheme::ThreeE => vec![0u8; THREE_E_RAM_BANKS * THREE_E_RAM_BANK],
             // E7: 1 KB window RAM + 4 × 256 B strip = 2 KB.
             BankingScheme::E7 => vec![0u8; E7_WINDOW_RAM + 4 * E7_STRIP_RAM],
-            _ if superchip => vec![0u8; 128],
+            _ if extra == BoardExtra::Superchip => vec![0u8; 128],
             _ => Vec::new(),
         };
         Self {
@@ -367,7 +406,7 @@ impl Cartridge {
             three_e_rom_seg: 0,
             three_e_ram_bank: 0,
             e7_ram_bank: 0,
-            superchip,
+            extra,
             fe_armed: false,
             dpc_tops: [0; 8],
             dpc_bottoms: [0; 8],
@@ -500,7 +539,7 @@ impl Cartridge {
         let offset = (addr & 0x0FFF) as usize;
         // Superchip read port ($1080-$10FF) overlays every bank; reads of the
         // write port ($1000-$107F) fall through to the (padding) ROM below.
-        if self.superchip && (0x80..0x100).contains(&offset) {
+        if self.has_superchip() && (0x80..0x100).contains(&offset) {
             return self.ram.get(offset - 0x80).copied().unwrap_or(0);
         }
         // DPC: side-effect-free peek (debugger view). Registers ($1000-$103F)
@@ -629,7 +668,7 @@ impl Cartridge {
     /// on-cart RAM through its write port (`$1000-$10FF`).
     pub fn write(&mut self, addr: u16, value: u8) {
         self.check_hotspot(addr);
-        if self.superchip {
+        if self.has_superchip() {
             // Superchip write port: $1000-$107F.
             let offset = (addr & 0x0FFF) as usize;
             if offset < 0x80
@@ -849,7 +888,14 @@ impl Cartridge {
     /// Whether a Superchip (SARA) 128-byte RAM overlay is present.
     #[must_use]
     pub fn has_superchip(&self) -> bool {
-        self.superchip
+        self.extra == BoardExtra::Superchip
+    }
+
+    /// Whether any access to `$1FF0` steps to the next 4 KB bank (F0), as
+    /// Dynacom's MegaBoy does, instead of EF's hotspot for each bank.
+    #[must_use]
+    pub fn steps_through_banks(&self) -> bool {
+        self.extra == BoardExtra::SteppingBank
     }
 
     fn check_hotspot(&mut self, addr: u16) {
@@ -892,6 +938,11 @@ impl Cartridge {
                 0x1FFA => self.bank = 2,
                 _ => {}
             },
+            BankingScheme::Ef if self.steps_through_banks() => {
+                if addr == 0x1FF0 {
+                    self.bank = (self.bank + 1) % (self.rom.len() / self.bank_size);
+                }
+            }
             // EF: sixteen banks across the $1FE0-$1FEF hotspot window.
             BankingScheme::Ef => {
                 if (0x1FE0..=0x1FEF).contains(&addr) {
@@ -1113,6 +1164,55 @@ mod tests {
                 cart.next_game();
             }
         }
+    }
+
+    /// Sixteen 4 KB banks as MegaBoy has them: each holds its number at `$1FEC`.
+    fn stepping_cart() -> Cartridge {
+        let rom: Vec<u8> = (0..16u8).flat_map(|bank| [bank; 4096]).collect();
+        let mut cart = Cartridge::from_rom(&rom).expect("64 KB");
+        assert!(
+            !cart.steps_through_banks(),
+            "only MegaBoy's own image steps"
+        );
+        cart.extra = BoardExtra::SteppingBank;
+        cart.bank = 0;
+        cart
+    }
+
+    #[test]
+    fn megaboy_steps_to_the_next_bank_at_1ff0() {
+        let mut cart = stepping_cart();
+        for bank in (1..16).chain([0, 1]) {
+            // A store steps as a read does, and it is the only hotspot.
+            if bank % 2 == 0 {
+                cart.write(0x1FF0, 0xFF);
+            } else {
+                cart.read(0x1FF0);
+            }
+            for addr in (0x1000..=0x1FFF).filter(|&addr| addr != 0x1FF0) {
+                cart.write(addr, 0xFF);
+                assert_eq!(cart.read(addr), bank, "{addr:04X}");
+            }
+        }
+    }
+
+    #[test]
+    fn saves_keep_the_superchip_flag_where_it_was() {
+        // `extra` was a `bool`, which postcard writes as one byte, 0 or 1.
+        for (extra, byte) in [
+            (BoardExtra::None, 0),
+            (BoardExtra::Superchip, 1),
+            (BoardExtra::SteppingBank, 2),
+        ] {
+            assert_eq!(postcard::to_allocvec(&extra).expect("encode"), [byte]);
+        }
+        let mut cart = stepping_cart();
+        cart.read(0x1FF0);
+        let save = postcard::to_allocvec(&cart).expect("encode");
+        let mut cart: Cartridge = postcard::from_bytes(&save).expect("decode");
+        assert_eq!(cart.bank(), 1);
+        cart.read(0x1FF0);
+        assert_eq!(cart.bank(), 2);
     }
 
     #[test]
