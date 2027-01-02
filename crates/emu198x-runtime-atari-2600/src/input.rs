@@ -26,7 +26,8 @@
 //!
 //! An [`InputEvent::Aim`] turns the jack's first paddle, from left to right
 //! across the picture, so that a mouse can stand in for one. Aiming off the
-//! picture leaves the paddle where it was.
+//! picture leaves the paddle where it was. `Atari2600Runtime::set_aim_paddle`
+//! gives the mouse the second paddle instead.
 //!
 //! The paddles' buttons are on the jack's joystick lines, so they have no names
 //! of their own: the first paddle's is `right` and the second's is `left`
@@ -61,6 +62,8 @@ pub(crate) struct ControllerCache {
     pub(crate) switches: u8,
     /// Driving-controller gray-code phase per port (0-3); see `drive_rotation`.
     pub(crate) drive_index: [u8; 2],
+    /// Whether aiming turns each jack's second paddle instead of its first.
+    pub(crate) aim_second: [bool; 2],
 }
 
 impl Default for ControllerCache {
@@ -69,6 +72,7 @@ impl Default for ControllerCache {
             joystick: 0xFF,
             switches: 0xFF,
             drive_index: [0; 2],
+            aim_second: [false; 2],
         }
     }
 }
@@ -142,7 +146,8 @@ pub(crate) fn apply_input_event(
             port,
             at: Some((x, _)),
         } => {
-            if let Some(index) = paddle_index("x", *port) {
+            let second = cache.aim_second[usize::from(*port == 2)];
+            if let Some(index) = paddle_index(if second { "y" } else { "x" }, *port) {
                 machine.set_paddle(index, axis_to_pot8(*x));
             }
         }
