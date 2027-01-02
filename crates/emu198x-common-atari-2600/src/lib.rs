@@ -397,6 +397,25 @@ impl Atari2600State {
         self.tia.set_paddle(index, value);
     }
 
+    /// Plug a pair of paddles into `port` (1, the left jack, or 2), or unplug
+    /// them. A new console has a pair in each jack.
+    ///
+    /// A paddle's pot is what charges the capacitor on its INPT line, and the
+    /// line reads high once the capacitor is charged (Atari, *Stella
+    /// Programmer's Guide*, 1979, section 12.1). A joystick has nothing on those
+    /// two pins, so with one plugged in, or nothing at all, the capacitors stay
+    /// empty and both lines read low.
+    ///
+    /// This takes the two lines over from a Booster-Grip or a Genesis pad. A
+    /// keypad keeps them.
+    pub fn set_paddles_fitted(&mut self, port: u8, fitted: bool) {
+        let base = if port == 2 { 2 } else { 0 };
+        for line in [base, base + 1] {
+            self.tia
+                .set_inpt_digital(line, if fitted { None } else { Some(false) });
+        }
+    }
+
     /// Set a joystick fire button (`pressed` = button down). Port 1 (the left
     /// jack) drives INPT4, port 2 (the right jack) INPT5; out-of-range ports
     /// clamp to the valid pair. The TIA applies its latch mode (VBLANK bit 6)
@@ -766,6 +785,30 @@ mod tests {
         assert!(!sys.cpu().halted, "a fresh CPU is running");
         sys.run_frame();
         assert!(sys.cpu().halted, "executing a JAM opcode halts the CPU");
+    }
+
+    #[test]
+    fn only_a_jack_with_paddles_charges_its_lines() {
+        for (port, fitted) in [(1, [8, 9]), (2, [10, 11])] {
+            let mut sys = Atari2600State::new(trap_rom(), Atari2600Region::Ntsc).expect("init");
+            let charged = |sys: &Atari2600State| {
+                (8..12)
+                    .filter(|&inpt| sys.tia().read(inpt) & 0x80 != 0)
+                    .collect::<Vec<u8>>()
+            };
+            for index in 0..4 {
+                sys.set_paddle(index, 0);
+            }
+            sys.set_paddles_fitted(1, false);
+            sys.set_paddles_fitted(2, false);
+            sys.set_paddles_fitted(port, true);
+            for _ in 0..3 {
+                sys.run_frame();
+            }
+            assert_eq!(charged(&sys), fitted, "port {port}");
+            sys.set_paddles_fitted(port, false);
+            assert!(charged(&sys).is_empty(), "port {port} unplugged");
+        }
     }
 
     #[test]
