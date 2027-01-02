@@ -13,7 +13,9 @@ use crate::supercharger::{ArEffect, Supercharger, is_supercharger};
 /// Cartridge banking scheme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum BankingScheme {
-    /// 2KB or 4KB, no banking.
+    /// 2KB or 4KB, no banking. Also the ROMs built into the 128-in-1 Junior
+    /// console: a game in them can't switch banks, and [`Cartridge::bank`] is
+    /// the game the console has chosen.
     None,
     /// F8: 8KB, 2 banks. Hotspots `$1FF8`/`$1FF9`.
     F8,
@@ -168,6 +170,27 @@ fn known_chopper_command_overdump(data: &[u8]) -> Option<&[u8]> {
         .then_some(first)
 }
 
+/// The size of one game in a [`is_built_in_games`] ROM.
+const BUILT_IN_GAME_SIZE: usize = 4096;
+
+/// Whether this is a ROM from the 1991 Atari 2600 Junior with 128 games built
+/// in (#412).
+///
+/// Each of the four dumps (TOSEC, *128-in-1 Junior Console*, sets 1 to 4) is
+/// sixteen separate 4 KiB games with a reset vector each, in the order that
+/// games 17 to 32 of a group have in Graham J. Percy's list (*128-in-1 FAQ*,
+/// 1998). Sets 1, 2, 3 and 4 are groups 2, 3, 1 and 4. The 2 KiB games appear
+/// twice over. Nothing in the games switches the ROM, and by size and contents
+/// the image can't be told from a banked 64 KiB cartridge, so only these four
+/// exact images count.
+fn is_built_in_games(data: &[u8]) -> bool {
+    data.len() == 16 * BUILT_IN_GAME_SIZE
+        && matches!(
+            crc32(data),
+            0x1998_83CC | 0x2013_3240 | 0xDCD6_47A8 | 0x4FE3_4CBE
+        )
+}
+
 /// CRC-32/ISO-HDLC, as recorded in ROM catalogues.
 fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
@@ -195,6 +218,13 @@ impl Cartridge {
         // Starpath Supercharger (AR) is a tape-load peripheral, not a bankswitch
         // cart: its image is 8448 × N decoded tape loads. The size is unique to
         // AR, so detect it ahead of every size-keyed scheme.
+        if is_built_in_games(data) {
+            return Ok(Self::from_layout(
+                data,
+                BankingScheme::None,
+                BUILT_IN_GAME_SIZE,
+            ));
+        }
         let is_ar = is_supercharger(data.len());
         let is_dpc = !is_ar && (10240..=10496).contains(&data.len());
         let is_e0 = !is_dpc && data.len() == 8192 && is_probably_e0(data);
@@ -244,8 +274,22 @@ impl Cartridge {
         Ok(Self::from_layout(data, scheme, bank_size))
     }
 
+    /// The same cartridge at power-on. A ROM of built-in games keeps the game
+    /// that was chosen.
     pub(crate) fn cold_boot(&self) -> Self {
-        Self::from_layout(&self.rom, self.scheme, self.bank_size)
+        let mut cart = Self::from_layout(&self.rom, self.scheme, self.bank_size);
+        if self.scheme == BankingScheme::None {
+            cart.bank = self.bank;
+        }
+        cart
+    }
+
+    /// Choose the next built-in game, going back to the first after the last.
+    /// Does nothing to an ordinary cartridge.
+    pub(crate) fn next_game(&mut self) {
+        if self.scheme == BankingScheme::None && self.rom.len() > BUILT_IN_GAME_SIZE {
+            self.bank = (self.bank + 1) % (self.rom.len() / BUILT_IN_GAME_SIZE);
+        }
     }
 
     fn from_layout(data: &[u8], scheme: BankingScheme, bank_size: usize) -> Self {
@@ -256,6 +300,8 @@ impl Cartridge {
         // banks, so the last-bank default would misboot a real EF cart.
         let bank = match scheme {
             BankingScheme::Ef => 1,
+            // The first built-in game; a plain 2 KB or 4 KB ROM has only one.
+            BankingScheme::None => 0,
             // 3E uses the dedicated three_e_* state, not `bank`; UA/0840/E7
             // power on at bank 0 (E7 = ROM bank 0 in its $1000 window).
             BankingScheme::Ua
@@ -1000,6 +1046,54 @@ mod tests {
     #[test]
     fn crc32_matches_the_standard_check_value() {
         assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+    }
+
+    /// Sixteen 4 KB games, each filled with its own number, and a hotspot
+    /// access that an ordinary 64 KB image would be recognised by.
+    fn sixteen_games() -> Vec<u8> {
+        let mut rom: Vec<u8> = (0..16u8).flat_map(|game| [game; 4096]).collect();
+        rom[0x10..0x14].copy_from_slice(&[0x85, 0x3F, 0x85, 0x3F]);
+        rom
+    }
+
+    #[test]
+    fn built_in_games_cannot_switch_the_rom() {
+        let mut cart =
+            Cartridge::from_layout(&sixteen_games(), BankingScheme::None, BUILT_IN_GAME_SIZE);
+        for game in (0..16).chain([0]) {
+            assert_eq!(cart.bank(), game);
+            for addr in 0x0000..=0x1FFF_u16 {
+                if addr & 0x1000 != 0 {
+                    cart.read(addr);
+                    cart.write(addr, 0xFF);
+                }
+                cart.snoop(addr);
+                cart.snoop_write(addr, 5);
+                cart.snoop_fe(addr, 0xFF);
+            }
+            assert_eq!(cart.read(0x1800), game as u8);
+            assert_eq!(cart.cold_boot().bank(), game, "a cold boot keeps the game");
+            cart.next_game();
+        }
+    }
+
+    #[test]
+    fn only_the_known_images_are_built_in_games() {
+        let cart = Cartridge::from_rom(&sixteen_games()).expect("64 KB");
+        assert_eq!(cart.scheme(), BankingScheme::ThreeF);
+        let plain: Vec<u8> = (0..16u8).flat_map(|bank| [bank; 4096]).collect();
+        let cart = Cartridge::from_rom(&plain).expect("64 KB");
+        assert_eq!(cart.scheme(), BankingScheme::Ef);
+    }
+
+    #[test]
+    fn next_game_leaves_ordinary_cartridges_alone() {
+        for size in [2048, 4096, 8192, 65536] {
+            let mut cart = Cartridge::from_rom(&vec![0; size]).expect("cartridge");
+            let bank = cart.bank();
+            cart.next_game();
+            assert_eq!(cart.bank(), bank, "{size} bytes");
+        }
     }
 
     /// Build an 8 KB image whose eight 1 KB banks are filled with the bank
