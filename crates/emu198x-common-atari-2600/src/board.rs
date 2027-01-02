@@ -119,6 +119,10 @@ impl<B: Atari2600Board> Atari2600Core<B> {
         self.state.set_paddle(index, value)
     }
     /// Delegate to the unchanged hardware state.
+    pub fn set_paddles_fitted(&mut self, port: u8, fitted: bool) {
+        self.state.set_paddles_fitted(port, fitted)
+    }
+    /// Delegate to the unchanged hardware state.
     pub fn set_fire(&mut self, port: u8, pressed: bool) {
         self.state.set_fire(port, pressed)
     }
