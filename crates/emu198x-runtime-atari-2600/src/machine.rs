@@ -39,6 +39,12 @@ impl Atari2600Machine {
             }
         }
     }
+    pub(crate) fn power_cycle(&self) -> Self {
+        match self {
+            Self::Ntsc(m) => Self::Ntsc(m.power_cycle()),
+            Self::Pal(m) => Self::Pal(m.power_cycle()),
+        }
+    }
     /// Immutable physical board identity.
     pub fn board_id(&self) -> &'static str {
         dispatch!(self,m=>m.board_id())

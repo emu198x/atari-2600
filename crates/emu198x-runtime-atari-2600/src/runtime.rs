@@ -118,10 +118,7 @@ impl Atari2600Runtime {
     }
 
     fn rebuild_machine(&mut self) {
-        let machine = self
-            .machine
-            .as_ref()
-            .map(|machine| machine.cold_boot(self.machine_region()));
+        let machine = self.machine.as_ref().map(Atari2600::power_cycle);
         self.set_machine(machine);
     }
 

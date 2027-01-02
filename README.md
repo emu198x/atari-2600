@@ -32,6 +32,19 @@ How fast a paddle charges is still uncertain. The pot and the capacitor are in
 Atari's service manual, but I have found no published figure for the voltage at
 which the TIA reads the line as high, and other emulators disagree about it.
 
+## The 128-in-1 Junior
+
+Atari sold a 2600 Junior in Australia in 1991 with 128 games built in. The four
+ROM dumps in TOSEC each hold sixteen of them, and the cartridge slot loads all
+four. It starts the first game, and switching the console off and on (`reset`)
+moves to the next one. A save, or a change between NTSC and PAL, keeps the game.
+
+The real console doesn't work that way. Its COLOR/BW switch steps through the
+games and a second switch picks one of four groups (Graham J. Percy, *128-in-1
+FAQ*, 1998). I have found nothing that says what the COLOR/BW switch does to the
+processor, so I haven't connected it. The FAQ also lists 32 games in a group,
+and the dumps hold only the second sixteen.
+
 Each crate is versioned on its own and bumps only when it changes. Releases go
 through release-plz: merging its release pull request tags the crate and
 publishes it.
